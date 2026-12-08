@@ -1,0 +1,474 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+/* Nifty 50 Quant Desk: a trading-desk scan sheet. Summary first, then the index, then every stock. */
+.nq { font-variant-numeric: tabular-nums; }
+.nq-head h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0 0 var(--cds-gap-xs); text-wrap: balance; }
+.nq-sub { color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-md); max-width: 72ch; line-height: 1.5; }
+.nq-sub b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.nq-chips { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); margin: 0 0 var(--cds-gap-lg); }
+.nq-chip { border: 1px solid var(--color-border-line); border-radius: 999px; padding: 2px 10px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.nq-chip b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.nq-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); margin: 0 0 var(--cds-gap-lg); }
+.nq-tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.nq-k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+.nq-v { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; }
+.nq-d { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: 4px; }
+.nq-good { color: var(--color-ok); } .nq-bad { color: var(--color-bad); }
+.nq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-md); margin: 0 0 var(--cds-gap-lg); }
+.nq-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.nq-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 2px; }
+.nq-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); line-height: 1.45; }
+.nq-chart { position: relative; min-height: 240px; }
+.nq-chart svg { display: block; width: 100%; height: auto; }
+.nq-chart .axis text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.nq-chart .axis line, .nq-chart .axis path { stroke: var(--cds-chart-axis); }
+.nq-chart .grid line { stroke: var(--cds-chart-grid); }
+.nq-chart .ref { stroke: var(--cds-chart-reference); stroke-dasharray: 3 3; }
+.nq-chart .lbl { fill: var(--color-fg); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.nq-chart .lbl-muted { fill: var(--cds-text-secondary); }
+.nq-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); white-space: nowrap; color: var(--color-fg); z-index: 2; }
+.nq-tip b { font-weight: var(--cds-font-weight-medium); }
+.nq-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); }
+.nq-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.nq-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--cds-gap-xs); }
+.nq-list li { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--cds-gap-sm); align-items: baseline; padding: 6px 0; border-top: 1px solid var(--color-border-line); font-size: var(--cds-font-size-body); }
+.nq-list li:first-child { border-top: 0; }
+.nq-list .sym { font-weight: var(--cds-font-weight-medium); }
+.nq-list .lvl { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); grid-column: 2; }
+.nq-list .why { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); grid-column: 1 / -1; line-height: 1.4; }
+.nq-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.nq-sig { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); border: 1px solid currentColor; color: var(--color-fg-muted); white-space: nowrap; }
+.nq-sig[data-sig="BUY"] { color: var(--color-ok); }
+.nq-sig[data-sig="LEAN BUY"] { color: var(--color-ok); border-style: dashed; }
+.nq-sig[data-sig="WATCH"] { color: var(--color-warn); }
+.nq-sig[data-sig="SELL"] { color: var(--color-bad); }
+.nq-sig[data-sig="LEAN SELL"] { color: var(--color-bad); border-style: dashed; }
+.nq-tablewrap { overflow-x: auto; }
+.nq-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-caption); }
+.nq-table th, .nq-table td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--color-border-line); }
+.nq-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--color-panel); }
+.nq-table th:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.nq-table th.sorted { color: var(--color-fg); }
+.nq-table th.sorted::after { content: " \25BE"; } .nq-table th.sorted.asc::after { content: " \25B4"; }
+.nq-table th:first-child, .nq-table td:first-child, .nq-table th:nth-child(2), .nq-table td:nth-child(2) { text-align: left; }
+.nq-table td.sym { font-weight: var(--cds-font-weight-medium); }
+.nq-table tr.is-buy td.sym { color: var(--color-ok); } .nq-table tr.is-sell td.sym { color: var(--color-bad); }
+.nq-foot { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; max-width: 80ch; }
+.nq-foot details { margin-top: var(--cds-gap-sm); } .nq-foot summary { cursor: pointer; color: var(--color-fg); }
+.nq-foot dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--cds-gap-md); margin: var(--cds-gap-sm) 0 0; }
+.nq-foot dt { color: var(--color-fg); } .nq-foot dd { margin: 0; }
+@media print { .nq-tablewrap { overflow: visible; } }
+</style>
+
+<div class="nq">
+  <header class="nq-head" id="overview">
+    <h1>Nifty 50 Quant Desk</h1>
+    <p class="nq-sub">The Nifty 50 closed at <b data-draw="s-close" data-source="index" data-field="close" data-row="0">—</b> on <b data-draw="s-date" data-source="index" data-field="last_bar" data-row="0">—</b>, <b data-draw="s-chg" data-source="index" data-field="ret_1d_pct" data-row="0">—</b> on the day. <b data-draw="s-above50" data-source="index" data-field="above_sma50" data-row="0">—</b> of <b data-draw="s-count" data-source="index" data-field="stocks_loaded" data-row="0">—</b> constituents sit above their 50-day average. A 10,000-path bootstrap of the last year's daily moves gives the index a <b data-draw="s-pup" data-source="index" data-field="boot_p_up_pct" data-row="0">—</b> chance of being higher in 20 trading days: a coin flip, with a 1-in-20 risk of losing more than <b data-draw="s-var" data-source="index" data-field="boot_var95_pct" data-row="0">—</b>.</p>
+    <div class="nq-chips" data-source="index">
+      <span class="nq-chip">BUY <b data-draw="c-buy" data-source="index" data-field="count_buy" data-row="0">—</b></span>
+      <span class="nq-chip">LEAN BUY <b data-draw="c-leanbuy" data-source="index" data-field="count_lean_buy" data-row="0">—</b></span>
+      <span class="nq-chip">WATCH <b data-draw="c-watch" data-source="index" data-field="count_watch" data-row="0">—</b></span>
+      <span class="nq-chip">NEUTRAL <b data-draw="c-neutral" data-source="index" data-field="count_neutral" data-row="0">—</b></span>
+      <span class="nq-chip">LEAN SELL <b data-draw="c-leansell" data-source="index" data-field="count_lean_sell" data-row="0">—</b></span>
+      <span class="nq-chip">SELL <b data-draw="c-sell" data-source="index" data-field="count_sell" data-row="0">—</b></span>
+    </div>
+  </header>
+
+  <section class="nq-tiles" id="tiles" aria-label="Index at a glance">
+    <div class="nq-tile"><div class="nq-k">Nifty 50 close</div><div class="nq-v dash-skeleton" data-draw="t-close" data-source="index" data-field="close" data-row="0">—</div><div class="nq-d">vs previous close <span data-draw="t-chg" data-source="index" data-field="ret_1d_pct" data-row="0">—</span></div></div>
+    <div class="nq-tile"><div class="nq-k">20-day return</div><div class="nq-v dash-skeleton" data-draw="t-r20" data-source="index" data-field="ret_20d_pct" data-row="0">—</div><div class="nq-d">60-day <span data-draw="t-r60" data-source="index" data-field="ret_60d_pct" data-row="0">—</span>, 1-year <span data-draw="t-r252" data-source="index" data-field="ret_252d_pct" data-row="0">—</span></div></div>
+    <div class="nq-tile"><div class="nq-k">Realised volatility</div><div class="nq-v dash-skeleton" data-draw="t-vol" data-source="index" data-field="vol_20d_pct" data-row="0">—</div><div class="nq-d">20-day, annualised. 1-year <span data-draw="t-vol252" data-source="index" data-field="vol_252d_pct" data-row="0">—</span></div></div>
+    <div class="nq-tile"><div class="nq-k">RSI (14)</div><div class="nq-v dash-skeleton" data-draw="t-rsi" data-source="index" data-field="rsi14" data-row="0">—</div><div class="nq-d">over 70 overbought, under 30 oversold</div></div>
+    <div class="nq-tile"><div class="nq-k">P(higher in 20 days)</div><div class="nq-v dash-skeleton" data-draw="t-pup" data-source="index" data-field="boot_p_up_pct" data-row="0">—</div><div class="nq-d">bootstrap Monte Carlo; zero-drift model <span data-draw="t-pup-gbm" data-source="index" data-field="gbm_p_up_pct" data-row="0">—</span></div></div>
+    <div class="nq-tile"><div class="nq-k">95% VaR, 20 days</div><div class="nq-v dash-skeleton" data-draw="t-var" data-source="index" data-field="boot_var95_pct" data-row="0">—</div><div class="nq-d">expected shortfall beyond it <span data-draw="t-es" data-source="index" data-field="boot_es95_pct" data-row="0">—</span></div></div>
+  </section>
+
+  <section class="nq-grid">
+    <div class="nq-card" id="index-chart">
+      <h2>Nifty 50, last year</h2>
+      <p class="nq-note">Daily closes with the 50-day and 200-day simple moving averages. Point at the chart for a date.</p>
+      <div class="nq-chart dash-skeleton" data-draw="idx-line" data-source="index_daily" style="min-height:260px"></div>
+      <div class="nq-legend" id="idx-legend"><span><i style="background:var(--cds-chart-series-1, currentColor)" data-draw="lg-close"></i>Close</span><span><i data-draw="lg-s50"></i>50-day average</span><span><i data-draw="lg-s200"></i>200-day average</span></div>
+    </div>
+    <div class="nq-card" id="mc-chart">
+      <h2>Where the index could be in 20 trading days</h2>
+      <p class="nq-note">10,000 simulated paths each. Bootstrap draws from the last 252 daily returns, so it carries the past year's drift. The zero-drift model uses the same volatility with no trend. Bins of 2%.</p>
+      <div class="nq-chart dash-skeleton" data-draw="mc-hist" data-source="mc_hist" style="min-height:260px"></div>
+      <div class="nq-legend"><span><i data-draw="lg-boot"></i>Bootstrap</span><span><i data-draw="lg-gbm"></i>Zero-drift</span></div>
+    </div>
+  </section>
+
+  <section class="nq-grid" id="directions">
+    <div class="nq-card" id="buys">
+      <h2>Rules say buy</h2>
+      <p class="nq-note">Score +3 or more and the Monte Carlo puts the target ahead of the stop. Entry is the last close, stop is 2 ATR below, target 3 ATR above (reward to risk 1.5), horizon 20 trading days.</p>
+      <ul class="nq-list" data-draw="buy-list" data-source="stocks"></ul>
+    </div>
+    <div class="nq-card" id="sells">
+      <h2>Rules say sell or avoid</h2>
+      <p class="nq-note">Score -3 or less: downtrend, bottom-fifth momentum, overbought or MACD below signal. For a long-only desk this is a list to stay out of, not a short list.</p>
+      <ul class="nq-list" data-draw="sell-list" data-source="stocks"></ul>
+    </div>
+  </section>
+
+  <section class="nq-grid">
+    <div class="nq-card" id="er-chart">
+      <h2>Expected R per stock, bootstrap Monte Carlo</h2>
+      <p class="nq-note">Average outcome in units of risk if you bought at the close with the 2 ATR stop and 3 ATR target. Above zero means the odds favour the trade; most sit near zero, which is the point.</p>
+      <div class="nq-chart dash-skeleton" data-draw="er-bars" data-source="stocks" style="min-height:420px"></div>
+    </div>
+    <div class="nq-card" id="scatter">
+      <h2>Momentum against risk</h2>
+      <p class="nq-note">60-day return against one-year annualised volatility. Top left is calm and rising; bottom right is wild and falling. Point at a dot.</p>
+      <div class="nq-chart dash-skeleton" data-draw="scatter" data-source="stocks" style="min-height:420px"></div>
+    </div>
+  </section>
+
+  <section class="nq-card" id="table">
+    <h2>Every constituent</h2>
+    <p class="nq-note">Click a column to sort. Prices in rupees. P(target) and P(stop) are the share of 10,000 bootstrap paths that touch the target or the stop first within 20 days.</p>
+    <div class="nq-tablewrap">
+      <table class="nq-table" data-source="stocks" data-row-key="symbol">
+        <thead><tr>
+          <th data-field="symbol" data-sort="symbol" tabindex="0">Symbol</th>
+          <th data-field="signal" data-sort="score" tabindex="0">Signal</th>
+          <th data-field="score" data-sort="score" tabindex="0">Score</th>
+          <th data-field="close" data-sort="close" tabindex="0">Close</th>
+          <th data-field="stop" data-sort="stop" tabindex="0">Stop</th>
+          <th data-field="target" data-sort="target" tabindex="0">Target</th>
+          <th data-field="boot_p_target_first_pct" data-sort="boot_p_target_first_pct" tabindex="0">P(target)</th>
+          <th data-field="boot_p_stop_first_pct" data-sort="boot_p_stop_first_pct" tabindex="0">P(stop)</th>
+          <th data-field="boot_expected_r" data-sort="boot_expected_r" tabindex="0">E[R]</th>
+          <th data-field="ret_20d_pct" data-sort="ret_20d_pct" tabindex="0">20d</th>
+          <th data-field="ret_60d_pct" data-sort="ret_60d_pct" tabindex="0">60d</th>
+          <th data-field="rsi14" data-sort="rsi14" tabindex="0">RSI</th>
+          <th data-field="vol_252d_pct" data-sort="vol_252d_pct" tabindex="0">Vol 1y</th>
+          <th data-field="beta" data-sort="beta" tabindex="0">Beta</th>
+          <th data-field="sharpe" data-sort="sharpe" tabindex="0">Sharpe</th>
+          <th data-field="from_hi52_pct" data-sort="from_hi52_pct" tabindex="0">From 52w high</th>
+        </tr></thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="nq-foot" id="method">
+    <p>Not financial advice. Every number here is arithmetic on free, delayed Yahoo Finance data, and every signal is the output of the rules below. Two independent backtests of a comparable breakout rule on US stocks lost money after costs. Treat the odds as a reality check, never as a promise, and check prices against your broker before acting.</p>
+    <details><summary>How the signals and the Monte Carlo are worked out</summary>
+      <dl>
+        <dt>Trend</dt><dd>+1 when the close is above the 50-day average and the 50-day is above the 200-day; -1 when both are reversed.</dd>
+        <dt>Momentum</dt><dd>+1 when the 60-day return is in the top fifth of the Nifty 50; -1 in the bottom fifth.</dd>
+        <dt>Mean reversion</dt><dd>+1 when RSI(14) is under 30; -1 when over 70.</dd>
+        <dt>MACD</dt><dd>+1 when the MACD(12, 26) line is above its 9-day signal line; -1 when below.</dd>
+        <dt>Labels</dt><dd>BUY at +3 or more, SELL at -3 or less, LEAN at ±1 or ±2, NEUTRAL at 0. A BUY or LEAN BUY becomes WATCH when the Monte Carlo puts the stop ahead of the target.</dd>
+        <dt>Monte Carlo</dt><dd>10,000 paths of 20 trading days, seed 19. Bootstrap: each day's return is drawn at random from the stock's own last 252 daily log returns. Zero-drift: a geometric Brownian motion with the same volatility and no trend. Levels are checked on daily closes only, so an intraday touch of the stop is not counted.</dd>
+        <dt>Levels</dt><dd>Entry at the last close. Stop 2 × ATR(14) below. Target 3 × ATR(14) above. E[R] is the average result in units of the stop distance: +1.5 at the target, -1 at the stop, the mark-to-market at the close otherwise.</dd>
+        <dt>Risk statistics</dt><dd>Volatility is the standard deviation of daily log returns, annualised by √252. Sharpe uses a 6.5% risk-free rate. Beta and correlation are against the Nifty 50 over the common days of the last year. VaR and expected shortfall are the 5th percentile of simulated 20-day returns and the mean beyond it.</dd>
+        <dt>Universe</dt><dd>The constituent list is kept by hand in the repository and can lag an NSE reshuffle. Tata Motors appears as its two demerged entities, TMPV and TMCV.</dd>
+      </dl>
+    </details>
+  </footer>
+</div>
+
+<script>
+(function () {
+  const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  const inr0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+  const num = (x) => (x === null || x === undefined || x === '' ? null : +x);
+  const pct = (x, signed) => { const v = num(x); return v === null ? '—' : (signed && v > 0 ? '+' : '') + v.toFixed(2) + '%'; };
+  const idxRow = () => { const d = dash.data('index'); return d.status === 'ok' && d.data.length ? d.data[0] : null; };
+  const fmtDate = (s) => { if (!s) return '—'; const d = new Date(s + 'T00:00:00Z'); return isNaN(d) ? s : d3.utcFormat('%A %d %B %Y')(d); };
+
+  window.nq = { inr, inr0, num, pct, idxRow, fmtDate };
+
+  function text(name, fn) {
+    dash.draw(name, (el) => {
+      const r = idxRow();
+      const st = dash.data('index').status;
+      if (st !== 'loading') el.classList.remove('dash-skeleton');
+      if (!r) { el.textContent = '—'; el.classList.remove('nq-good', 'nq-bad'); return; }
+      const out = fn(r);
+      el.textContent = out.text;
+      el.classList.toggle('nq-good', out.tone === 'good');
+      el.classList.toggle('nq-bad', out.tone === 'bad');
+    });
+  }
+  const plain = (f) => (r) => ({ text: f(r) });
+  const signedPct = (field) => (r) => { const v = num(r[field]); return { text: pct(v, true), tone: v === null ? '' : v >= 0 ? 'good' : 'bad' }; };
+
+  text('s-close', plain((r) => inr.format(num(r.close))));
+  text('s-date', plain((r) => fmtDate(r.last_bar)));
+  text('s-chg', signedPct('ret_1d_pct'));
+  text('s-above50', plain((r) => inr0.format(num(r.above_sma50))));
+  text('s-count', plain((r) => inr0.format(num(r.stocks_loaded))));
+  text('s-pup', plain((r) => pct(r.boot_p_up_pct)));
+  text('s-var', plain((r) => Math.abs(num(r.boot_var95_pct)).toFixed(2) + '%'));
+  for (const [k, f] of [['c-buy', 'count_buy'], ['c-leanbuy', 'count_lean_buy'], ['c-watch', 'count_watch'], ['c-neutral', 'count_neutral'], ['c-leansell', 'count_lean_sell'], ['c-sell', 'count_sell']]) {
+    text(k, plain((r) => inr0.format(num(r[f]) ?? 0)));
+  }
+  text('t-close', plain((r) => inr.format(num(r.close))));
+  text('t-chg', signedPct('ret_1d_pct'));
+  text('t-r20', signedPct('ret_20d_pct'));
+  text('t-r60', signedPct('ret_60d_pct'));
+  text('t-r252', signedPct('ret_252d_pct'));
+  text('t-vol', plain((r) => pct(r.vol_20d_pct)));
+  text('t-vol252', plain((r) => pct(r.vol_252d_pct)));
+  text('t-rsi', (r) => { const v = num(r.rsi14); return { text: v === null ? '—' : v.toFixed(1), tone: v > 70 || v < 30 ? 'bad' : '' }; });
+  text('t-pup', plain((r) => pct(r.boot_p_up_pct)));
+  text('t-pup-gbm', plain((r) => pct(r.gbm_p_up_pct)));
+  text('t-var', (r) => ({ text: pct(r.boot_var95_pct, true), tone: 'bad' }));
+  text('t-es', plain((r) => pct(r.boot_es95_pct, true)));
+
+  // legend swatches take the series colours the dashboard supplies
+  const swatch = (name, i) => dash.draw(name, (el) => { el.style.background = dash.colors[i]; });
+  swatch('lg-close', 0); swatch('lg-s50', 1); swatch('lg-s200', 2); swatch('lg-boot', 0); swatch('lg-gbm', 1);
+})();
+</script>
+
+<script>
+(function () {
+  const { inr, num, pct, fmtDate } = window.nq;
+  const tipAt = (box, tip, x, y, html) => {
+    tip.innerHTML = '';
+    for (const line of html) { const p = document.createElement('div'); if (line.b) { const b = document.createElement('b'); b.textContent = line.b; p.appendChild(b); if (line.t) p.appendChild(document.createTextNode(' ' + line.t)); } else p.textContent = line.t; tip.appendChild(p); }
+    tip.hidden = false;
+    const bw = box.clientWidth, tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(bw - tw, x + 12)) + 'px';
+    tip.style.top = Math.max(0, y - 10 - tip.offsetHeight) + 'px';
+  };
+  const mkTip = (box) => { const t = document.createElement('div'); t.className = 'nq-tip'; t.hidden = true; box.appendChild(t); return t; };
+  const stripIfDone = (el, st) => { if (st !== 'loading') el.classList.remove('dash-skeleton'); };
+
+  // ---- index line with moving averages
+  dash.draw('idx-line', (el) => {
+    const d = dash.data('index_daily');
+    stripIfDone(el, d.status);
+    el.replaceChildren();
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'The index history did not load.' : '—'; return; }
+    const rows = d.data.map((r) => ({ date: new Date(r.date + 'T00:00:00Z'), close: num(r.close), s50: num(r.sma50), s200: num(r.sma200) })).filter((r) => r.close !== null).slice(-252);
+    if (!rows.length) { el.textContent = '—'; return; }
+    const W = Math.max(280, el.clientWidth), H = 260, m = { t: 12, r: 12, b: 28, l: 8 };
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `Nifty 50 daily closes over the last year with 50 and 200 day moving averages, latest ${inr.format(rows[rows.length - 1].close)}`);
+    const x = d3.scaleUtc().domain(d3.extent(rows, (r) => r.date)).range([0, 1]);
+    const allY = rows.flatMap((r) => [r.close, r.s50, r.s200]).filter((v) => v !== null);
+    const y = d3.scaleLinear().domain([d3.min(allY) * 0.99, d3.max(allY) * 1.01]).nice().range([H - m.b, m.t]);
+    const yAxis = svg.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat((v) => inr.format(v).replace(/\.00$/, '')));
+    let lw = 0; yAxis.selectAll('text').each(function () { lw = Math.max(lw, this.getComputedTextLength()); });
+    m.l = Math.ceil(lw) + 14;
+    x.range([m.l, W - m.r]);
+    yAxis.attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(0).tickFormat((v) => inr.format(v).replace(/\.00$/, '')));
+    yAxis.select('.domain').remove();
+    svg.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(5)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(W < 480 ? 4 : 6).tickSize(0).tickFormat(d3.utcFormat('%b %y'))).select('.domain').remove();
+    const line = (f) => d3.line().defined((r) => r[f] !== null).x((r) => x(r.date)).y((r) => y(r[f]));
+    for (const [f, i, w] of [['s200', 2, 1.5], ['s50', 1, 1.5], ['close', 0, 2]]) {
+      svg.append('path').datum(rows).attr('d', line(f)).attr('fill', 'none').attr('stroke-width', w).attr('stroke-linejoin', 'round').style('stroke', dash.colors[i]);
+    }
+    const last = rows[rows.length - 1];
+    svg.append('circle').attr('cx', x(last.date)).attr('cy', y(last.close)).attr('r', 4).style('fill', dash.colors[0]).style('stroke', 'var(--color-panel)').attr('stroke-width', 2);
+    const cross = svg.append('line').attr('class', 'ref').attr('y1', m.t).attr('y2', H - m.b).attr('stroke-width', 1).style('display', 'none');
+    const dot = svg.append('circle').attr('r', 4).style('fill', dash.colors[0]).style('display', 'none');
+    const tip = mkTip(el);
+    const bis = d3.bisector((r) => r.date).center;
+    const move = (ev) => {
+      const [px, py] = d3.pointer(ev, svg.node());
+      const i = bis(rows, x.invert(px));
+      const r = rows[i]; if (!r) return;
+      cross.attr('x1', x(r.date)).attr('x2', x(r.date)).style('display', null);
+      dot.attr('cx', x(r.date)).attr('cy', y(r.close)).style('display', null);
+      tipAt(el, tip, px, py, [{ b: d3.utcFormat('%d %b %Y')(r.date) }, { t: 'Close ' + inr.format(r.close) }, { t: '50-day ' + (r.s50 === null ? '—' : inr.format(r.s50)) }, { t: '200-day ' + (r.s200 === null ? '—' : inr.format(r.s200)) }]);
+    };
+    const leave = () => { cross.style('display', 'none'); dot.style('display', 'none'); tip.hidden = true; };
+    svg.on('pointermove', move).on('pointerleave', leave);
+  });
+
+  // ---- Monte Carlo histogram, two series
+  dash.draw('mc-hist', (el) => {
+    const d = dash.data('mc_hist');
+    stripIfDone(el, d.status);
+    el.replaceChildren();
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'The simulation bins did not load.' : '—'; return; }
+    const rows = d.data.map((r) => ({ mid: num(r.bin_mid_pct), from: num(r.bin_from_pct), to: num(r.bin_to_pct), boot: num(r.bootstrap_paths), gbm: num(r.gbm_paths) }));
+    const total = d3.sum(rows, (r) => r.boot) || 1;
+    const W = Math.max(280, el.clientWidth), H = 260, m = { t: 12, r: 8, b: 30, l: 8 };
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Distribution of simulated 20-day Nifty 50 returns, bootstrap against zero-drift model');
+    const x0 = d3.scaleBand().domain(rows.map((r) => r.mid)).paddingInner(0.25);
+    const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => Math.max(r.boot, r.gbm)) / total]).nice().range([H - m.b, m.t]);
+    const fmtP = (v) => (100 * v).toFixed(0) + '%';
+    const yAxis = svg.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(4).tickFormat(fmtP));
+    let lw = 0; yAxis.selectAll('text').each(function () { lw = Math.max(lw, this.getComputedTextLength()); });
+    m.l = Math.ceil(lw) + 14;
+    x0.range([m.l, W - m.r]);
+    yAxis.attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(0).tickFormat(fmtP)).select('.domain').remove();
+    svg.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(4)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v));
+    const x1 = d3.scaleBand().domain(['boot', 'gbm']).range([0, x0.bandwidth()]).paddingInner(0.15);
+    const g = svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r) => `translate(${x0(r.mid)},0)`);
+    for (const [k, i] of [['boot', 0], ['gbm', 1]]) {
+      g.append('rect').attr('x', x1(k)).attr('width', x1.bandwidth()).attr('y', (r) => y(r[k] / total)).attr('height', (r) => y(0) - y(r[k] / total)).attr('rx', 2).style('fill', dash.colors[i]);
+    }
+    const every = W < 480 ? 5 : 3;
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x0).tickSize(0).tickValues(rows.filter((r, i) => i % every === 0).map((r) => r.mid)).tickFormat((v) => (v > 0 ? '+' : '') + v.toFixed(0) + '%')).select('.domain').remove();
+    const zx = x0(rows.find((r) => r.from <= 0 && r.to > 0)?.mid);
+    if (zx !== undefined) svg.append('line').attr('class', 'ref').attr('x1', zx + x0.bandwidth() / 2).attr('x2', zx + x0.bandwidth() / 2).attr('y1', m.t).attr('y2', H - m.b);
+    const tip = mkTip(el);
+    g.append('rect').attr('x', -x0.step() * 0.125).attr('width', x0.step()).attr('y', m.t).attr('height', H - m.b - m.t).attr('fill', 'transparent')
+      .on('pointermove', (ev, r) => { const [px, py] = d3.pointer(ev, svg.node()); tipAt(el, tip, px, py, [{ b: `${r.from > 0 ? '+' : ''}${r.from.toFixed(0)}% to ${r.to > 0 ? '+' : ''}${r.to.toFixed(0)}%` }, { t: `Bootstrap ${(100 * r.boot / total).toFixed(1)}% of paths` }, { t: `Zero-drift ${(100 * r.gbm / total).toFixed(1)}% of paths` }]); })
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const { inr, num, pct } = window.nq;
+  const stocks = () => { const d = dash.data('stocks'); return d.status === 'ok' ? d.data : []; };
+  const stripIfDone = (el, st) => { if (st !== 'loading') el.classList.remove('dash-skeleton'); };
+  const mkTip = (box) => { const t = document.createElement('div'); t.className = 'nq-tip'; t.hidden = true; box.appendChild(t); return t; };
+  const tipAt = (box, tip, x, y, lines) => {
+    tip.replaceChildren(...lines.map((l) => { const p = document.createElement('div'); if (l.b) { const b = document.createElement('b'); b.textContent = l.b; p.appendChild(b); if (l.t) p.appendChild(document.createTextNode(' ' + l.t)); } else p.textContent = l.t; return p; }));
+    tip.hidden = false;
+    tip.style.left = Math.max(0, Math.min(box.clientWidth - tip.offsetWidth, x + 12)) + 'px';
+    tip.style.top = Math.max(0, y - 10 - tip.offsetHeight) + 'px';
+  };
+  const levelLine = (r) => `entry ${inr.format(num(r.entry))}, stop ${inr.format(num(r.stop))}, target ${inr.format(num(r.target))}, target first ${pct(r.boot_p_target_first_pct)}, stop first ${pct(r.boot_p_stop_first_pct)}, E[R] ${(+r.boot_expected_r).toFixed(2)}`;
+
+  // ---- the two lists
+  function list(name, filter, sort) {
+    dash.draw(name, (el) => {
+      const d = dash.data('stocks');
+      el.replaceChildren();
+      if (d.status !== 'ok') { const li = document.createElement('li'); li.className = 'nq-empty'; li.textContent = d.status === 'error' ? 'The stock table did not load.' : '—'; el.appendChild(li); return; }
+      const rows = d.data.filter(filter).sort(sort);
+      if (!rows.length) { const li = document.createElement('li'); li.className = 'nq-empty'; li.textContent = 'None today. The rules did not line up on any constituent.'; el.appendChild(li); return; }
+      for (const r of rows) {
+        const li = document.createElement('li');
+        const s = document.createElement('span'); s.className = 'sym'; s.textContent = r.symbol;
+        const sig = document.createElement('span'); sig.className = 'nq-sig'; sig.dataset.sig = r.signal; sig.textContent = `${r.signal} ${+r.score > 0 ? '+' : ''}${r.score}`;
+        const lvl = document.createElement('span'); lvl.className = 'lvl'; lvl.textContent = levelLine(r);
+        const why = document.createElement('span'); why.className = 'why'; why.textContent = r.why;
+        li.append(s, sig, lvl, why);
+        el.appendChild(li);
+      }
+    });
+  }
+  list('buy-list', (r) => r.signal === 'BUY', (a, b) => b.boot_expected_r - a.boot_expected_r);
+  list('sell-list', (r) => r.signal === 'SELL', (a, b) => a.score - b.score || a.boot_expected_r - b.boot_expected_r);
+
+  // ---- expected R bars
+  dash.draw('er-bars', (el) => {
+    const d = dash.data('stocks');
+    stripIfDone(el, d.status);
+    el.replaceChildren();
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'The stock table did not load.' : '—'; return; }
+    const rows = d.data.map((r) => ({ sym: r.symbol, er: num(r.boot_expected_r), sig: r.signal, pt: num(r.boot_p_target_first_pct), ps: num(r.boot_p_stop_first_pct) })).filter((r) => r.er !== null).sort((a, b) => b.er - a.er);
+    const W = Math.max(280, el.clientWidth), rowH = 15, m = { t: 20, r: 10, b: 6, l: 8 }, H = m.t + m.b + rows.length * rowH;
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `Expected R for ${rows.length} Nifty 50 stocks, from ${rows[rows.length - 1].er.toFixed(2)} to ${rows[0].er.toFixed(2)}`);
+    const y = d3.scaleBand().domain(rows.map((r) => r.sym)).range([m.t, H - m.b]).paddingInner(0.2);
+    const yAxis = svg.append('g').attr('class', 'axis').call(d3.axisLeft(y).tickSize(0));
+    let lw = 0; yAxis.selectAll('text').each(function () { lw = Math.max(lw, this.getComputedTextLength()); });
+    m.l = Math.ceil(lw) + 12;
+    yAxis.attr('transform', `translate(${m.l},0)`).select('.domain').remove();
+    const ext = d3.max(rows, (r) => Math.abs(r.er)) || 0.1;
+    const x = d3.scaleLinear().domain([-ext, ext]).nice().range([m.l, W - m.r]);
+    svg.append('g').attr('class', 'grid').selectAll('line').data(x.ticks(5)).join('line').attr('y1', m.t - 4).attr('y2', H - m.b).attr('x1', (v) => x(v)).attr('x2', (v) => x(v));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${m.t - 6})`).call(d3.axisTop(x).ticks(5).tickSize(0).tickFormat((v) => (v > 0 ? '+' : '') + v.toFixed(1) + 'R')).select('.domain').remove();
+    svg.append('line').attr('class', 'ref').attr('x1', x(0)).attr('x2', x(0)).attr('y1', m.t - 4).attr('y2', H - m.b).style('stroke-dasharray', 'none');
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('y', (r) => y(r.sym)).attr('height', y.bandwidth())
+      .attr('x', (r) => Math.min(x(0), x(r.er))).attr('width', (r) => Math.abs(x(r.er) - x(0)))
+      .attr('rx', 2).style('fill', dash.colors[0]).style('opacity', (r) => (r.er >= 0 ? 1 : 0.55));
+    const tip = mkTip(el);
+    svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', m.l).attr('width', W - m.l - m.r).attr('y', (r) => y(r.sym) - 1).attr('height', y.step()).attr('fill', 'transparent')
+      .on('pointermove', (ev, r) => { const [px, py] = d3.pointer(ev, svg.node()); tipAt(el, tip, px, py, [{ b: r.sym, t: r.sig }, { t: `E[R] ${r.er >= 0 ? '+' : ''}${r.er.toFixed(2)}` }, { t: `target first ${pct(r.pt)}, stop first ${pct(r.ps)}` }]); })
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  // ---- momentum vs risk scatter
+  dash.draw('scatter', (el) => {
+    const d = dash.data('stocks');
+    stripIfDone(el, d.status);
+    el.replaceChildren();
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'The stock table did not load.' : '—'; return; }
+    const rows = d.data.map((r) => ({ sym: r.symbol, vol: num(r.vol_252d_pct), ret: num(r.ret_60d_pct), sig: r.signal, beta: num(r.beta) })).filter((r) => r.vol !== null && r.ret !== null);
+    const W = Math.max(280, el.clientWidth), H = 420, m = { t: 12, r: 16, b: 34, l: 8 };
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `Sixty-day return against one-year volatility for ${rows.length} Nifty 50 stocks`);
+    const y = d3.scaleLinear().domain(d3.extent(rows, (r) => r.ret)).nice().range([H - m.b, m.t]);
+    const fmtS = (v) => (v > 0 ? '+' : '') + v.toFixed(0) + '%';
+    const yAxis = svg.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(6).tickFormat(fmtS));
+    let lw = 0; yAxis.selectAll('text').each(function () { lw = Math.max(lw, this.getComputedTextLength()); });
+    m.l = Math.ceil(lw) + 14;
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.vol) * 1.05]).nice().range([m.l, W - m.r]);
+    yAxis.attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(0).tickFormat(fmtS)).select('.domain').remove();
+    svg.append('g').attr('class', 'grid').selectAll('line').data(y.ticks(6)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(W < 480 ? 4 : 6).tickSize(0).tickFormat((v) => v.toFixed(0) + '%')).select('.domain').remove();
+    svg.append('text').attr('class', 'lbl lbl-muted').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').text('1-year volatility, annualised');
+    svg.append('text').attr('class', 'lbl lbl-muted').attr('x', m.l + 4).attr('y', m.t + 10).text('60-day return');
+    if (y.domain()[0] < 0 && y.domain()[1] > 0) svg.append('line').attr('class', 'ref').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0));
+    svg.append('g').selectAll('circle').data(rows).join('circle').attr('cx', (r) => x(r.vol)).attr('cy', (r) => y(r.ret)).attr('r', 5)
+      .style('fill', dash.colors[0]).style('stroke', 'var(--color-panel)').attr('stroke-width', 1.5).style('opacity', 0.9);
+    const byRet = rows.slice().sort((a, b) => b.ret - a.ret);
+    const byVol = rows.slice().sort((a, b) => b.vol - a.vol);
+    const seen = new Set(), cands = [];
+    for (const r of [...byRet.slice(0, 3), ...byRet.slice(-3), ...byVol.slice(0, 2)]) if (!seen.has(r.sym)) { seen.add(r.sym); cands.push(r); }
+    // Greedy label placement: try eight spots round the dot, keep clear of every dot and of labels already placed, drop a label that fits nowhere.
+    const taken = rows.map((r) => ({ x0: x(r.vol) - 6, x1: x(r.vol) + 6, y0: y(r.ret) - 6, y1: y(r.ret) + 6 }));
+    const hit = (a, b) => !(a.x1 < b.x0 || a.x0 > b.x1 || a.y1 < b.y0 || a.y0 > b.y1);
+    svg.append('g').selectAll('text').data(cands).join('text').attr('class', 'lbl').text((r) => r.sym).each(function (r) {
+      const w = this.getComputedTextLength(), h = 11, cx = x(r.vol), cy = y(r.ret);
+      const spots = [[cx + 8, cy + 4, 'start'], [cx - 8, cy + 4, 'end'], [cx, cy - 9, 'middle'], [cx, cy + 16, 'middle'], [cx + 8, cy - 7, 'start'], [cx + 8, cy + 15, 'start'], [cx - 8, cy - 7, 'end'], [cx - 8, cy + 15, 'end']];
+      for (const [lx, ly, anc] of spots) {
+        const x0 = anc === 'start' ? lx : anc === 'end' ? lx - w : lx - w / 2, x1 = x0 + w, y0 = ly - h, y1 = ly;
+        if (x0 < m.l || x1 > W - m.r || y0 < m.t || y1 > H - m.b) continue;
+        const box = { x0: x0 - 2, x1: x1 + 2, y0: y0 - 1, y1: y1 + 1 };
+        if (taken.some((t) => hit(t, box))) continue;
+        d3.select(this).attr('x', lx).attr('y', ly).attr('text-anchor', anc);
+        taken.push(box);
+        return;
+      }
+      this.remove();
+    });
+    const tip = mkTip(el);
+    svg.append('g').selectAll('circle').data(rows).join('circle').attr('cx', (r) => x(r.vol)).attr('cy', (r) => y(r.ret)).attr('r', 12).attr('fill', 'transparent')
+      .on('pointermove', (ev, r) => { const [px, py] = d3.pointer(ev, svg.node()); tipAt(el, tip, px, py, [{ b: r.sym, t: r.sig }, { t: `60-day ${pct(r.ret, true)}` }, { t: `volatility ${pct(r.vol)}, beta ${r.beta === null ? '—' : r.beta.toFixed(2)}` }]); })
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  // ---- the table, sortable
+  const sortState = { key: 'score', dir: -1 };
+  document.querySelectorAll('.nq-table th[data-sort]').forEach((th) => {
+    const act = () => { const k = th.dataset.sort; if (sortState.key === k) sortState.dir = -sortState.dir; else { sortState.key = k; sortState.dir = k === 'symbol' ? 1 : -1; } dash.draw('rows'); };
+    th.addEventListener('click', act);
+    th.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); act(); } });
+  });
+  const cols = [['symbol', (r) => r.symbol, 'sym'], ['signal', (r) => r.signal, 'sig'], ['score', (r) => (+r.score > 0 ? '+' : '') + r.score], ['close', (r) => inr.format(num(r.close))], ['stop', (r) => inr.format(num(r.stop))], ['target', (r) => inr.format(num(r.target))],
+    ['boot_p_target_first_pct', (r) => pct(r.boot_p_target_first_pct)], ['boot_p_stop_first_pct', (r) => pct(r.boot_p_stop_first_pct)], ['boot_expected_r', (r) => (+r.boot_expected_r >= 0 ? '+' : '') + (+r.boot_expected_r).toFixed(2)],
+    ['ret_20d_pct', (r) => pct(r.ret_20d_pct, true)], ['ret_60d_pct', (r) => pct(r.ret_60d_pct, true)], ['rsi14', (r) => (+r.rsi14).toFixed(1)], ['vol_252d_pct', (r) => pct(r.vol_252d_pct)],
+    ['beta', (r) => (r.beta === '' || r.beta === null ? '—' : (+r.beta).toFixed(2))], ['sharpe', (r) => (r.sharpe === '' || r.sharpe === null ? '—' : (+r.sharpe).toFixed(2))], ['from_hi52_pct', (r) => pct(r.from_hi52_pct, true)]];
+  dash.draw('rows', (tb) => {
+    const d = dash.data('stocks');
+    tb.replaceChildren();
+    document.querySelectorAll('.nq-table th[data-sort]').forEach((th) => { th.classList.toggle('sorted', th.dataset.sort === sortState.key); th.classList.toggle('asc', th.dataset.sort === sortState.key && sortState.dir > 0); });
+    if (d.status !== 'ok') { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = cols.length; td.textContent = d.status === 'error' ? 'The stock table did not load.' : '—'; td.style.textAlign = 'left'; tr.appendChild(td); tb.appendChild(tr); return; }
+    const k = sortState.key;
+    const rows = d.data.slice().sort((a, b) => { const av = k === 'symbol' ? a[k] : num(a[k]), bv = k === 'symbol' ? b[k] : num(b[k]); if (av === null) return 1; if (bv === null) return -1; return (av > bv ? 1 : av < bv ? -1 : 0) * sortState.dir || (num(b.boot_expected_r) - num(a.boot_expected_r)); });
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      tr.dataset.key = r.symbol;
+      tr.classList.toggle('is-buy', r.signal === 'BUY'); tr.classList.toggle('is-sell', r.signal === 'SELL');
+      for (const [, f, cls] of cols) {
+        const td = document.createElement('td');
+        if (cls === 'sig') { const s = document.createElement('span'); s.className = 'nq-sig'; s.dataset.sig = r.signal; s.textContent = r.signal; td.appendChild(s); }
+        else { td.textContent = f(r); if (cls) td.className = cls; }
+        tr.appendChild(td);
+      }
+      tb.appendChild(tr);
+    }
+  });
+})();
+</script>
