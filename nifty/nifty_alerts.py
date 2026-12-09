@@ -14,7 +14,8 @@ Example (today's Nifty plan):
   python3 nifty/nifty_alerts.py --above 26150 --below 25710 \
       --close-above 26155 --close-below 25874 --close-below 25440 --flat-by 15:15
 
-Each stdout line is self-contained, so the script works under any watcher
+Only price action after the script starts counts, so a watch armed mid-session
+does not fire on the morning's bars. Each stdout line is self-contained, so the script works under any watcher
 (Claude Code's Monitor, a terminal with the bell, cron + mail). Pass --bell to
 ring the terminal on every alert. Ctrl-C stops it. Not financial advice; the
 feed is delayed by a minute or more, so check levels against your broker.
@@ -71,6 +72,7 @@ def main(argv=None):
 
     fired = set()
     errors = 0
+    armed_at = dt.datetime.now(IST)  # only price action from here on counts
     flat_by = dt.datetime.strptime(a.flat_by, "%H:%M").time() if a.flat_by else None
     name = a.symbol.replace("^NSEI", "NIFTY").replace("^NSEBANK", "BANKNIFTY").replace(".NS", "")
 
@@ -97,9 +99,11 @@ def main(argv=None):
         if last is None or at.date() != now.date():
             time.sleep(a.interval); continue
         today = [b for b in bars if b[0].date() == now.date()]
-        hi = max((b[2] for b in today), default=last); lo = min((b[3] for b in today), default=last)
+        since = [b for b in today if b[0] >= armed_at - dt.timedelta(minutes=1)] or today[-1:]
+        hi = max((b[2] for b in since), default=last); lo = min((b[3] for b in since), default=last)
         chg = (last / prev - 1) * 100 if prev else 0.0
-        tag = f"{name} {fmt(last)} ({chg:+.2f}%) H {fmt(hi)} L {fmt(lo)} @ {at:%H:%M} IST"
+        dhi = max((b[2] for b in today), default=last); dlo = min((b[3] for b in today), default=last)
+        tag = f"{name} {fmt(last)} ({chg:+.2f}%) H {fmt(dhi)} L {fmt(dlo)} @ {at:%H:%M} IST"
 
         for L in a.above:
             if ("above", L) not in fired and hi >= L:
@@ -107,7 +111,7 @@ def main(argv=None):
         for L in a.below:
             if ("below", L) not in fired and lo <= L:
                 fired.add(("below", L)); say(f"ALERT touch BELOW {fmt(L)} | {tag}")
-        closes = fifteen_min_closes(bars, now)
+        closes = {e: c for e, c in fifteen_min_closes(bars, now).items() if e >= armed_at}
         for end, c in sorted(closes.items()):
             for L in a.close_above:
                 if ("cabove", L) not in fired and c > L:
