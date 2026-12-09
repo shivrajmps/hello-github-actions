@@ -55,3 +55,19 @@ page itself does not change between runs.
 - Levels are checked on daily closes, so an intraday touch of a stop is not counted.
 - Not financial advice. The signals are rule outputs on free data. Two independent
   backtests of a comparable breakout rule on US stocks lost money after costs.
+
+## Price alerts
+
+`nifty_alerts.py` polls the Yahoo 1-minute chart during NSE hours and prints one
+line per alert, each firing once: touch levels (`--above`, `--below`), completed
+15-minute closes (`--close-above`, `--close-below`) and a `--flat-by HH:MM`
+reminder. Run it in a terminal with `--bell`, or under any watcher that reads
+stdout. Example for a range-under-double-top day:
+
+```
+python3 nifty/nifty_alerts.py --above 26150 --below 25710 \
+    --close-above 26155 --close-below 25874 --close-below 25440 --flat-by 15:15 --bell
+```
+
+The feed lags by a minute or more. Confirm every level on your broker's terminal
+before acting.
