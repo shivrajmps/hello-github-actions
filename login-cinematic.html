@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0806}
+canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0}
+#ui{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;z-index:10;pointer-events:none}
+.login-container{
+  pointer-events:all;
+  background:rgba(12,12,18,0.68);
+  backdrop-filter:blur(28px) saturate(1.4);
+  -webkit-backdrop-filter:blur(28px) saturate(1.4);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:16px;
+  padding:40px;
+  width:100%;max-width:400px;margin:20px;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5),0 0 120px rgba(255,160,80,0.06);
+  color:#e8e4df;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+.login-header{text-align:center;margin-bottom:32px}
+.login-header h1{font-size:24px;font-weight:600;margin-bottom:8px;color:#f0ece6}
+.login-header p{font-size:14px;color:rgba(255,255,255,0.5)}
+.form-group{margin-bottom:20px}
+.form-group label{display:block;font-size:14px;font-weight:500;margin-bottom:6px;color:rgba(255,255,255,0.7)}
+.form-group input{
+  width:100%;padding:10px 14px;
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:8px;font-size:15px;color:#f0ece6;
+  outline:none;transition:border-color 0.2s,box-shadow 0.2s;
+}
+.form-group input::placeholder{color:rgba(255,255,255,0.25)}
+.form-group input:focus{border-color:rgba(255,180,120,0.5);box-shadow:0 0 0 3px rgba(255,180,120,0.1)}
+.form-options{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;font-size:14px}
+.remember-me{display:flex;align-items:center;gap:6px;cursor:pointer;color:rgba(255,255,255,0.6)}
+.remember-me input[type="checkbox"]{width:16px;height:16px;accent-color:#d4956a}
+.forgot-password{color:#d4956a;text-decoration:none;font-weight:500}
+.forgot-password:hover{text-decoration:underline}
+.login-btn{
+  width:100%;padding:12px;
+  background:linear-gradient(135deg,#c47a4a,#a85d32);
+  color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:500;
+  cursor:pointer;transition:opacity 0.2s;
+}
+.login-btn:hover{opacity:0.9}
+.signup-link{text-align:center;margin-top:24px;font-size:14px;color:rgba(255,255,255,0.4)}
+.signup-link a{color:#d4956a;text-decoration:none;font-weight:500}
+.signup-link a:hover{text-decoration:underline}
+.error-message{display:none;background:rgba(220,38,38,0.15);color:#f87171;padding:10px 14px;border-radius:8px;font-size:14px;margin-bottom:20px;border:1px solid rgba(220,38,38,0.2)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div class="login-container">
+    <div class="login-header">
+      <h1>Welcome back</h1>
+      <p>Sign in to your account</p>
+    </div>
+    <div class="error-message" id="errorMessage"></div>
+    <form id="loginForm" novalidate>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="you@example.com" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+      </div>
+      <div class="form-options">
+        <label class="remember-me">
+          <input type="checkbox" id="remember" name="remember">
+          Remember me
+        </label>
+        <a href="#" class="forgot-password">Forgot password?</a>
+      </div>
+      <button type="submit" class="login-btn">Sign in</button>
+    </form>
+    <p class="signup-link">Don't have an account? <a href="#">Sign up</a></p>
+  </div>
+</div>
+<script>
+(function(){
+var c = document.getElementById('c');
+var gl = c.getContext('webgl2') || c.getContext('webgl');
+if(!gl) return;
+
+function resize(){
+  var dpr = Math.min(window.devicePixelRatio, 2);
+  c.width = window.innerWidth * dpr;
+  c.height = window.innerHeight * dpr;
+  gl.viewport(0, 0, c.width, c.height);
+}
+window.addEventListener('resize', resize);
+resize();
+
+var vs = `#version 300 es
+in vec2 a;
+out vec2 vUv;
+void main(){ vUv = a*0.5+0.5; gl_Position = vec4(a, 0, 1); }`;
+
+var fs = `#version 300 es
+precision highp float;
+uniform float uTime;
+uniform vec2 uRes;
+out vec4 fragColor;
+in vec2 vUv;
+
+// Golden-hour sun at 13 deg elevation, behind-right
+const vec3 sunDir = normalize(vec3(-0.42, 0.225, -0.88));
+const vec3 sunCol = vec3(1.0, 0.76, 0.47);
+const vec3 skyTop = vec3(0.12, 0.18, 0.38);
+const vec3 skyHorizon = vec3(0.52, 0.38, 0.28);
+const vec3 hazeAway = vec3(0.60, 0.67, 0.75);
+const vec3 hazeToward = vec3(1.04, 0.935, 0.78);
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
+float hash3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }
+
+float noise2(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+             mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+}
+
+float fbm(vec2 p){
+  float v = 0.0, a = 0.5;
+  for(int i=0;i<5;i++){ v += a*noise2(p); p *= 2.07; a *= 0.48; }
+  return v;
+}
+
+float noise3(vec3 p){
+  vec3 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  return mix(
+    mix(mix(hash3(i), hash3(i+vec3(1,0,0)), f.x),
+        mix(hash3(i+vec3(0,1,0)), hash3(i+vec3(1,1,0)), f.x), f.y),
+    mix(mix(hash3(i+vec3(0,0,1)), hash3(i+vec3(1,0,1)), f.x),
+        mix(hash3(i+vec3(0,1,1)), hash3(i+vec3(1,1,1)), f.x), f.y), f.z);
+}
+
+// Henyey-Greenstein phase
+float hg(float cosT, float g){ float g2=g*g; return (1.0-g2)/(4.0*3.14159*pow(1.0+g2-2.0*g*cosT, 1.5)); }
+
+// Volumetric cloud density
+float cloudDensity(vec3 p){
+  float h = (p.y - 2200.0) / 1800.0;
+  if(h < 0.0 || h > 1.0) return 0.0;
+  float hProfile = smoothstep(0.0, 0.12, h) * smoothstep(1.0, 0.7, h);
+  vec2 wq = p.xz * 0.00008 + vec2(uTime*0.4, uTime*0.15);
+  float coverage = smoothstep(0.38, 0.72, fbm(wq * 3.2));
+  float detail = noise3(p * 0.0012 + vec3(uTime*0.3, 0, uTime*0.2));
+  float density = max(coverage * hProfile - detail * 0.4, 0.0);
+  return density * 0.0035;
+}
+
+// Raymarch clouds
+vec4 raymarchClouds(vec3 ro, vec3 rd){
+  float tMin, tMax;
+  if(rd.y > 0.001){
+    tMin = (2200.0 - ro.y) / rd.y;
+    tMax = (4000.0 - ro.y) / rd.y;
+  } else return vec4(0);
+  tMin = max(tMin, 0.0);
+  tMax = min(tMax, 25000.0);
+  if(tMin >= tMax) return vec4(0);
+
+  vec4 acc = vec4(0);
+  float dt = (tMax - tMin) / 32.0;
+  float t = tMin + dt * 0.5;
+
+  for(int i = 0; i < 32; i++){
+    vec3 p = ro + rd * t;
+    float d = cloudDensity(p);
+    if(d > 0.001){
+      float h = clamp((p.y - 2200.0) / 1800.0, 0.0, 1.0);
+      // Multi-scatter approx
+      float cosT = dot(rd, sunDir);
+      float phase = hg(cosT, 0.6) * 0.7 + hg(cosT, -0.2) * 0.3;
+      vec3 ambient = mix(vec3(0.30, 0.33, 0.39), vec3(0.84, 0.88, 0.95), h);
+      float lightD = cloudDensity(p + sunDir * 120.0) * 120.0;
+      float sunVis = exp(-lightD * 3.0);
+      vec3 light = sunCol * 2.5 * sunVis * (0.5 + 0.5 * phase) + ambient * 0.6;
+      float alpha = 1.0 - exp(-d * dt);
+      acc.rgb += light * alpha * (1.0 - acc.a);
+      acc.a += alpha * (1.0 - acc.a);
+    }
+    if(acc.a > 0.97) break;
+    t += dt;
+  }
+  return acc;
+}
+
+// Ground with shadows and terrain color
+float groundHit(vec3 ro, vec3 rd){
+  if(rd.y >= 0.0) return -1.0;
+  return -ro.y / rd.y;
+}
+
+void main(){
+  vec2 uv = vUv;
+  vec2 ndc = (uv * 2.0 - 1.0) * vec2(uRes.x/uRes.y, 1.0);
+
+  // Camera with slow drift
+  float ct = uTime * 0.08;
+  vec3 ro = vec3(sin(ct)*80.0, 450.0 + sin(uTime*0.04)*30.0, cos(ct)*80.0 + 200.0);
+  vec3 target = vec3(0, 350.0 + sin(uTime*0.05)*20.0, 0);
+  vec3 fwd = normalize(target - ro);
+  vec3 right = normalize(cross(fwd, vec3(0,1,0)));
+  vec3 up = cross(right, fwd);
+  float fov = 0.9;
+  vec3 rd = normalize(fwd + right*ndc.x*fov + up*ndc.y*fov);
+
+  // Sky gradient
+  float vert = rd.y;
+  vec3 col = mix(skyHorizon, skyTop, smoothstep(-0.02, 0.5, vert));
+
+  // Sun disc and glow
+  float sd = dot(rd, sunDir);
+  col += sunCol * 0.6 * pow(max(sd, 0.0), 64.0);
+  col += sunCol * 0.15 * pow(max(sd, 0.0), 8.0);
+
+  // Haze toward sun
+  float sa = max(sd, 0.0);
+  vec3 hazeCol = mix(hazeAway, hazeToward * sunCol, sa*sa);
+
+  // Clouds
+  vec4 clouds = raymarchClouds(ro, rd);
+  col = mix(col, clouds.rgb, clouds.a);
+
+  // Atmospheric haze blend at horizon
+  float hazeFactor = exp(-max(vert, 0.0) * 6.0);
+  col = mix(col, hazeCol * 0.72, hazeFactor * 0.6);
+
+  // Ground
+  float tG = groundHit(ro, rd);
+  if(tG > 0.0){
+    vec3 gp = ro + rd * tG;
+    float dist = length(gp - ro);
+    // Terrain color with variation
+    vec2 tp = gp.xz * 0.0003;
+    float ter = fbm(tp * 8.0);
+    vec3 groundCol = mix(vec3(0.08, 0.06, 0.04), vec3(0.14, 0.10, 0.06), ter);
+    // Shadow from cloud coverage
+    float cShadow = smoothstep(0.3, 0.6, fbm(gp.xz * 0.00008 + vec2(uTime*0.4, uTime*0.15)));
+    groundCol *= mix(1.0, 0.4, cShadow);
+    // Sun light on ground
+    groundCol *= sunCol * 0.5 * max(dot(vec3(0,1,0), sunDir), 0.0) + vec3(0.03, 0.04, 0.06);
+    // Distance fog
+    float fogFactor = 1.0 - exp(-dist * 0.00006);
+    col = mix(groundCol, hazeCol * 0.5, fogFactor);
+  }
+
+  // Volumetric god rays (screen-space radial blur toward sun)
+  vec2 sunScreen = vec2(dot(sunDir, right) / fov, dot(sunDir, up) / fov) * 0.5 + 0.5;
+  vec2 delta = (sunScreen - uv) * 0.012;
+  float shaft = 0.0;
+  vec2 tc = uv;
+  float decay = 1.0;
+  for(int i = 0; i < 24; i++){
+    tc += delta;
+    vec2 sNdc = (tc * 2.0 - 1.0) * vec2(uRes.x/uRes.y, 1.0);
+    vec3 sRd = normalize(fwd + right*sNdc.x*fov + up*sNdc.y*fov);
+    float sVert = sRd.y;
+    float skyBright = smoothstep(-0.1, 0.3, sVert) * (1.0 - step(0.0, -sRd.y / max(sRd.y + 0.001, 0.001)));
+    shaft += skyBright * decay * (1.0 - raymarchClouds(ro, sRd).a);
+    decay *= 0.955;
+  }
+  col += sunCol * shaft * 0.014 * max(sd + 0.2, 0.0);
+
+  // Dust motes
+  for(int i = 0; i < 8; i++){
+    float fi = float(i);
+    vec3 mp = vec3(
+      sin(fi*2.3 + uTime*0.15)*60.0,
+      350.0 + sin(fi*1.7 + uTime*0.12)*80.0 + fi*20.0,
+      cos(fi*3.1 + uTime*0.1)*60.0
+    );
+    vec3 toMote = mp - ro;
+    float proj = dot(toMote, rd);
+    if(proj > 0.0){
+      float perp = length(toMote - rd * proj);
+      float glow = exp(-perp * perp * 0.08) * exp(-proj * 0.0003) * 0.4;
+      col += sunCol * glow;
+    }
+  }
+
+  // ---- Film post-processing (from skill spec) ----
+
+  // Barrel distortion
+  vec2 cc = uv - 0.5;
+  float r2 = dot(cc, cc);
+
+  // Color grade (v3.7): warm highlights, cool shadows
+  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col *= mix(vec3(0.98,1.0,1.03), vec3(1.045,1.0,0.91), smoothstep(0.12,0.70,l));
+  col  = mix(col, col*vec3(0.90,0.985,1.10), (1.0-smoothstep(0.0,0.38,l))*0.65);
+  col  = col*(1.0-0.012) + vec3(0.009,0.010,0.012);
+  col  = pow(max(col, 0.0), vec3(0.97));
+  col  = mix(col, col*col*(3.0-2.0*col), 0.50);
+  l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col  = max(mix(vec3(l), col, 1.10), 0.0);
+
+  // Halation
+  float bloom = max(l - 0.65, 0.0);
+  col += vec3(1.0, 0.33, 0.12) * bloom * 0.08;
+
+  // Vignette
+  float vig = 1.0 - smoothstep(0.3, 1.5, length(cc)*1.7);
+  col *= mix(0.45, 1.0, vig);
+
+  // Film grain (24fps cadence, 3 octaves)
+  float f24 = floor(uTime * 24.0);
+  vec2 gp2 = gl_FragCoord.xy * (1080.0/uRes.y) / 1.35
+           + vec2(hash(vec2(f24, 2.3)), hash(vec2(f24, 7.9))) * 977.0;
+  float g = (hash(floor(gp2)) + hash(floor(gp2*1.93+17.0))*0.62
+           + hash(floor(gp2*3.71+51.0))*0.38) / 2.0 - 0.5;
+  float resp = mix(0.35, 1.0, 4.0*clamp(l,0.0,1.0)*(1.0-clamp(l,0.0,1.0)));
+  col += g * 0.05 * resp;
+
+  // Tone map (Hable filmic)
+  col = max(col, 0.0);
+  vec3 x = col * 1.9;
+  vec3 mapped = ((x*(0.15*x+0.05)+0.004)/(x*(0.15*x+0.50)+0.06))-0.0667;
+  vec3 w = vec3(11.2);
+  vec3 whiteScale = 1.0/((w*(0.15*w+0.05)+0.004)/(w*(0.15*w+0.50)+0.06)-0.0667);
+  col = mapped * whiteScale;
+
+  fragColor = vec4(pow(max(col, 0.0), vec3(1.0/2.2)), 1.0);
+}`;
+
+var vsBuf = gl.createShader(gl.VERTEX_SHADER);
+gl.shaderSource(vsBuf, vs); gl.compileShader(vsBuf);
+if(!gl.getShaderParameter(vsBuf, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(vsBuf));
+
+var fsBuf = gl.createShader(gl.FRAGMENT_SHADER);
+gl.shaderSource(fsBuf, fs); gl.compileShader(fsBuf);
+if(!gl.getShaderParameter(fsBuf, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(fsBuf));
+
+var prog = gl.createProgram();
+gl.attachShader(prog, vsBuf); gl.attachShader(prog, fsBuf); gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+var quad = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+var aLoc = gl.getAttribLocation(prog, 'a');
+gl.enableVertexAttribArray(aLoc);
+gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+
+var uTime = gl.getUniformLocation(prog, 'uTime');
+var uRes = gl.getUniformLocation(prog, 'uRes');
+
+var t0 = performance.now();
+function frame(){
+  requestAnimationFrame(frame);
+  var t = (performance.now() - t0) * 0.001;
+  gl.uniform1f(uTime, t);
+  gl.uniform2f(uRes, c.width, c.height);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+frame();
+})();
+
+document.getElementById('loginForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var err = document.getElementById('errorMessage');
+  var email = document.getElementById('email').value.trim();
+  var pw = document.getElementById('password').value;
+  if(!email || !pw){ err.textContent='Please fill in all fields.'; err.style.display='block'; return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent='Please enter a valid email address.'; err.style.display='block'; return; }
+  err.style.display='none';
+  alert('Login submitted for: '+email);
+});
+</script>
+</body>
+</html>
