@@ -83,3 +83,32 @@ hold, so it is an estimate, not a quote.
 python3 nifty/option_ticket.py --side put --entry 25826 --stop 25900 \
     --target 25750 --target 25620 --hold-min 110 --p-target 0.5
 ```
+
+## Trade plan (all studies, one ticket per setup)
+
+`trade_plan.py` runs the full study set on Yahoo daily, 5-minute (60 sessions) and
+India VIX data and writes `out/plan.md` and `out/plan.json`:
+
+1. Daily context: trend, RSI, MACD, ATR, realised vol, Bollinger squeeze, NR7, inside
+   day, gap statistics.
+2. Levels: prior day and week high/low, pivots, daily swing points, a 20-session
+   profile (volume, or time-at-price for the index), round numbers, clustered into
+   zones with a confluence count.
+3. Time of day: average move and range per 30-minute slot, and how often each slot
+   sets the day's high or low. Slots with above-average movement become the only
+   windows in which triggers count.
+4. Backtest of the four trigger rules (breakout above/below the prior day's range on a
+   15-minute close, and rejection fades) over the last 60 sessions with the plan's own
+   stop, two targets and the 15:15 time exit.
+5. Black-Scholes Greeks for strikes round the money, India VIX as implied volatility,
+   and a repricing of the chosen option, a debit spread and futures at every exit.
+6. Stock tickets from `nifty_quant.py` with quantity sized to a fixed rupee risk.
+
+Each index ticket shows trigger bar, entry, stop, targets, trade windows, time stop,
+rupee P&L per lot at every exit and the expected P&L from the backtest hit rates. A
+ticket with negative expected P&L is printed as NO TRADE. Run it after the close:
+
+```
+python3 nifty/trade_plan.py --refresh            # lot 75, risk 2,500 INR per stock trade
+python3 nifty/trade_plan.py --lot 75 --risk-inr 5000 --stop-atr 0.22 --t1-atr 0.22 --t2-atr 0.6
+```
