@@ -71,3 +71,15 @@ python3 nifty/nifty_alerts.py --above 26150 --below 25710 \
 
 The feed lags by a minute or more. Confirm every level on your broker's terminal
 before acting.
+
+## Option tickets
+
+`option_ticket.py` turns index levels into an option trade ticket with rupee
+P&L per lot: stop, each target, the time-stop cost, max loss, and expected P&L
+for a given hit rate. Premium change is delta x index move minus theta for the
+hold, so it is an estimate, not a quote.
+
+```
+python3 nifty/option_ticket.py --side put --entry 25826 --stop 25900 \
+    --target 25750 --target 25620 --hold-min 110 --p-target 0.5
+```
