@@ -65,6 +65,7 @@ def main(argv=None):
     ap.add_argument("--close-above", type=float, action="append", default=[])
     ap.add_argument("--close-below", type=float, action="append", default=[])
     ap.add_argument("--flat-by", default=None, help="HH:MM IST reminder")
+    ap.add_argument("--windows", default=None, help="only count 15m closes whose bar ends inside these IST windows, e.g. '09:45-10:45,13:15-13:45'")
     ap.add_argument("--interval", type=int, default=60, help="seconds between polls (default 60)")
     ap.add_argument("--bell", action="store_true")
     ap.add_argument("--once", action="store_true", help="poll once and exit (for testing)")
@@ -74,12 +75,16 @@ def main(argv=None):
     errors = 0
     armed_at = dt.datetime.now(IST)  # only price action from here on counts
     flat_by = dt.datetime.strptime(a.flat_by, "%H:%M").time() if a.flat_by else None
+    wins = None
+    if a.windows:
+        wins = [tuple(dt.datetime.strptime(x.strip(), "%H:%M").time() for x in w.split("-")) for w in a.windows.split(",")]
+    in_window = lambda end: (not wins) or any(w0 < end.time() <= w1 for w0, w1 in wins)
     name = a.symbol.replace("^NSEI", "NIFTY").replace("^NSEBANK", "BANKNIFTY").replace(".NS", "")
 
     def say(msg):
         print(("\a" if a.bell else "") + msg, flush=True)
 
-    say(f"ARMED {name}: touch above {[fmt(x) for x in a.above]} below {[fmt(x) for x in a.below]} | 15m close above {[fmt(x) for x in a.close_above]} below {[fmt(x) for x in a.close_below]} | flat-by {a.flat_by}")
+    say(f"ARMED {name}: touch above {[fmt(x) for x in a.above]} below {[fmt(x) for x in a.below]} | 15m close above {[fmt(x) for x in a.close_above]} below {[fmt(x) for x in a.close_below]} | flat-by {a.flat_by} | windows {a.windows or 'all'}")
 
     while True:
         now = dt.datetime.now(IST)
@@ -111,7 +116,7 @@ def main(argv=None):
         for L in a.below:
             if ("below", L) not in fired and lo <= L:
                 fired.add(("below", L)); say(f"ALERT touch BELOW {fmt(L)} | {tag}")
-        closes = {e: c for e, c in fifteen_min_closes(bars, now).items() if e >= armed_at}
+        closes = {e: c for e, c in fifteen_min_closes(bars, now).items() if e >= armed_at and in_window(e)}
         for end, c in sorted(closes.items()):
             for L in a.close_above:
                 if ("cabove", L) not in fired and c > L:
